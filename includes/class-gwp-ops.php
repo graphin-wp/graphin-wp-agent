@@ -1,0 +1,360 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Opérations exécutées sur demande de la console.
+ */
+class GWP_Ops {
+
+	private static function load_admin_api() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		if ( ! class_exists( 'WP_Ajax_Upgrader_Skin' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-ajax-upgrader-skin.php';
+		}
+		if ( ! function_exists( 'wp_update_plugins' ) ) {
+			require_once ABSPATH . 'wp-includes/update.php';
+		}
+	}
+
+	/* ── Inventaire ─────────────────────────────────────────────────── */
+
+	public static function status() {
+		self::load_admin_api();
+		global $wp_version;
+
+		$plugin_updates = get_site_transient( 'update_plugins' );
+		$theme_updates  = get_site_transient( 'update_themes' );
+		$auto_plugins   = (array) get_option( 'auto_update_plugins', array() );
+		$auto_themes    = (array) get_option( 'auto_update_themes', array() );
+
+		$plugins = array();
+		foreach ( get_plugins() as $file => $p ) {
+			$slug      = false === strpos( $file, '/' ) ? preg_replace( '/\.php$/', '', $file ) : dirname( $file );
+			$plugins[] = array(
+				'slug'        => $slug,
+				'file'        => $file,
+				'name'        => $p['Name'],
+				'version'     => $p['Version'],
+				'author'      => wp_strip_all_tags( $p['Author'] ),
+				'active'      => is_plugin_active( $file ),
+				'auto_update' => in_array( $file, $auto_plugins, true ),
+				'update'      => isset( $plugin_updates->response[ $file ] ) ? $plugin_updates->response[ $file ]->new_version : null,
+				'wporg'       => isset( $plugin_updates->response[ $file ] ) || isset( $plugin_updates->no_update[ $file ] ),
+			);
+		}
+
+		$mu = array();
+		foreach ( get_mu_plugins() as $file => $p ) {
+			$mu[] = array( 'file' => $file, 'name' => $p['Name'], 'version' => $p['Version'] );
+		}
+
+		$current = get_stylesheet();
+		$themes  = array();
+		foreach ( wp_get_themes() as $stylesheet => $t ) {
+			$themes[] = array(
+				'slug'        => $stylesheet,
+				'name'        => $t->get( 'Name' ),
+				'version'     => $t->get( 'Version' ),
+				'parent'      => $t->parent() ? $t->get_template() : null,
+				'active'      => $stylesheet === $current || ( get_template() === $stylesheet ),
+				'auto_update' => in_array( $stylesheet, $auto_themes, true ),
+				'update'      => isset( $theme_updates->response[ $stylesheet ] ) ? $theme_updates->response[ $stylesheet ]['new_version'] : null,
+			);
+		}
+
+		return array(
+			'agent_version'  => GWP_AGENT_VERSION,
+			'mu_loader'      => GWP_Loader::is_installed(),
+			'site_url'       => home_url( '/' ),
+			'admin_email'    => get_option( 'admin_email' ),
+			'wp_version'     => $wp_version,
+			'php_version'    => PHP_VERSION,
+			'multisite'      => is_multisite(),
+			'fs_method'      => get_filesystem_method(),
+			'wp_cron'        => ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ),
+			'auto_core'      => get_site_option( 'auto_update_core_major', 'unset' ),
+			'plugins'        => $plugins,
+			'mu_plugins'     => $mu,
+			'themes'         => $themes,
+			'backup'         => self::backup_info(),
+			'server_time'    => time(),
+		);
+	}
+
+	/* ── Sauvegardes UpdraftPlus ────────────────────────────────────── */
+
+	public static function backup_info() {
+		$installed = class_exists( 'UpdraftPlus' ) || defined( 'UPDRAFTPLUS_DIR' );
+		$last      = get_option( 'updraft_last_backup', array() );
+		return array(
+			'updraft'      => $installed,
+			'last_time'    => is_array( $last ) && ! empty( $last['backup_time'] ) ? (int) $last['backup_time'] : null,
+			'last_success' => is_array( $last ) && isset( $last['success'] ) ? (bool) $last['success'] : null,
+			'last_errors'  => is_array( $last ) && ! empty( $last['errors'] ) ? array_slice( array_map( 'wp_strip_all_tags', (array) $last['errors'] ), 0, 5 ) : array(),
+		);
+	}
+
+	/**
+	 * Lance une sauvegarde complète (fichiers + base) vers le stockage réglé dans UpdraftPlus.
+	 * La sauvegarde tourne en tâche de fond ; la console suit l'avancement via backup_info().
+	 */
+	public static function backup_start() {
+		if ( ! class_exists( 'UpdraftPlus' ) && ! defined( 'UPDRAFTPLUS_DIR' ) ) {
+			return new WP_Error( 'gwp_no_updraft', 'UpdraftPlus n\'est pas installé sur ce site.', array( 'status' => 409 ) );
+		}
+		$before = self::backup_info();
+		wp_schedule_single_event( time(), 'updraft_backupnow_backup_all', array( array() ) );
+		spawn_cron();
+		return array(
+			'scheduled'      => true,
+			'previous_time'  => $before['last_time'],
+			'wp_cron'        => ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ),
+		);
+	}
+
+	/* ── Installation d'un paquet signé ─────────────────────────────── */
+
+	/**
+	 * @param array $a type, slug, version, url, sha256, signature, activate, replace
+	 */
+	public static function install( array $a ) {
+		self::load_admin_api();
+
+		$type    = isset( $a['type'] ) && 'theme' === $a['type'] ? 'theme' : 'plugin';
+		$slug    = isset( $a['slug'] ) ? sanitize_key( $a['slug'] ) : '';
+		$version = isset( $a['version'] ) ? (string) $a['version'] : '';
+		$url     = isset( $a['url'] ) ? esc_url_raw( $a['url'] ) : '';
+		$sha256  = isset( $a['sha256'] ) ? strtolower( (string) $a['sha256'] ) : '';
+		$sig     = isset( $a['signature'] ) ? (string) $a['signature'] : '';
+		$replace = isset( $a['replace'] ) && is_array( $a['replace'] ) ? array_map( 'sanitize_text_field', $a['replace'] ) : array();
+
+		if ( '' === $slug || '' === $url || ! preg_match( '/^[a-f0-9]{64}$/', $sha256 ) ) {
+			return new WP_Error( 'gwp_args', 'Paramètres d\'installation incomplets.', array( 'status' => 400 ) );
+		}
+		if ( ! GWP_Auth::verify_package( $type, $slug, $version, $sha256, $sig ) ) {
+			return new WP_Error( 'gwp_pkg_sig', 'Signature du paquet invalide : installation refusée.', array( 'status' => 403 ) );
+		}
+		$fs = self::filesystem();
+		if ( is_wp_error( $fs ) ) {
+			return $fs;
+		}
+
+		$tmp = download_url( $url, 600 );
+		if ( is_wp_error( $tmp ) ) {
+			return new WP_Error( 'gwp_download', 'Téléchargement impossible : ' . $tmp->get_error_message(), array( 'status' => 502 ) );
+		}
+		if ( ! hash_equals( $sha256, hash_file( 'sha256', $tmp ) ) ) {
+			@unlink( $tmp );
+			return new WP_Error( 'gwp_pkg_hash', 'Empreinte du paquet différente : installation refusée.', array( 'status' => 403 ) );
+		}
+		$root = self::zip_root( $tmp );
+		if ( null !== $root && $root !== $slug ) {
+			@unlink( $tmp );
+			return new WP_Error( 'gwp_pkg_root', 'Le paquet contient le dossier « ' . $root . ' » au lieu de « ' . $slug . ' ».', array( 'status' => 422 ) );
+		}
+
+		// État avant installation.
+		$was_active = false;
+		$old_files  = array();
+		if ( 'plugin' === $type ) {
+			foreach ( array_merge( array( $slug ), $replace ) as $folder ) {
+				foreach ( self::plugin_files_in( $folder ) as $f ) {
+					if ( is_plugin_active( $f ) ) {
+						$was_active = true;
+					}
+					if ( $folder !== $slug ) {
+						$old_files[] = $f;
+					}
+				}
+			}
+		}
+
+		$skin     = new WP_Ajax_Upgrader_Skin();
+		$upgrader = 'plugin' === $type ? new Plugin_Upgrader( $skin ) : new Theme_Upgrader( $skin );
+		$result   = $upgrader->install( $tmp, array( 'overwrite_package' => true, 'clear_update_cache' => true ) );
+		@unlink( $tmp );
+
+		if ( is_wp_error( $result ) || ! $result ) {
+			$msg = is_wp_error( $result ) ? $result->get_error_message() : implode( ' | ', $skin->get_error_messages() );
+			return new WP_Error( 'gwp_install', 'Échec de l\'installation : ' . ( $msg ? $msg : 'erreur inconnue' ), array( 'status' => 500 ) );
+		}
+
+		$out = array( 'installed' => $slug, 'version' => $version, 'replaced' => array() );
+
+		if ( 'plugin' === $type ) {
+			wp_clean_plugins_cache();
+			$new_file = $upgrader->plugin_info();
+			if ( ! $new_file ) {
+				$files    = self::plugin_files_in( $slug );
+				$new_file = $files ? $files[0] : '';
+			}
+			if ( $old_files ) {
+				deactivate_plugins( $old_files, true );
+				$del = delete_plugins( $old_files );
+				$out['replaced'] = is_wp_error( $del ) ? array( 'error' => $del->get_error_message() ) : $old_files;
+			}
+			$activate = ! empty( $a['activate'] ) || $was_active;
+			if ( $activate && $new_file && ! is_plugin_active( $new_file ) ) {
+				$act = activate_plugin( $new_file, '', false, true );
+				if ( is_wp_error( $act ) ) {
+					$out['activation_error'] = $act->get_error_message();
+				}
+			}
+			$out['file']   = $new_file;
+			$out['active'] = $new_file ? is_plugin_active( $new_file ) : false;
+		} else {
+			wp_clean_themes_cache();
+			if ( ! empty( $a['activate'] ) ) {
+				switch_theme( $slug );
+			}
+			$out['active'] = get_stylesheet() === $slug || get_template() === $slug;
+		}
+		return $out;
+	}
+
+	/* ── Mise à jour depuis wordpress.org ───────────────────────────── */
+
+	public static function update_wporg( array $a ) {
+		self::load_admin_api();
+		$type = isset( $a['type'] ) && 'theme' === $a['type'] ? 'theme' : 'plugin';
+		$slug = isset( $a['slug'] ) ? sanitize_text_field( $a['slug'] ) : '';
+		$fs   = self::filesystem();
+		if ( is_wp_error( $fs ) ) {
+			return $fs;
+		}
+		$skin = new WP_Ajax_Upgrader_Skin();
+		if ( 'plugin' === $type ) {
+			wp_update_plugins();
+			$files = self::plugin_files_in( $slug );
+			if ( ! $files ) {
+				return new WP_Error( 'gwp_missing', 'Extension introuvable : ' . $slug, array( 'status' => 404 ) );
+			}
+			$current = get_site_transient( 'update_plugins' );
+			if ( ! isset( $current->response[ $files[0] ] ) ) {
+				return array( 'updated' => $slug, 'noop' => true );
+			}
+			$upgrader = new Plugin_Upgrader( $skin );
+			$result   = $upgrader->upgrade( $files[0] );
+		} else {
+			wp_update_themes();
+			$current = get_site_transient( 'update_themes' );
+			if ( ! isset( $current->response[ $slug ] ) ) {
+				return array( 'updated' => $slug, 'noop' => true );
+			}
+			$upgrader = new Theme_Upgrader( $skin );
+			$result   = $upgrader->upgrade( $slug );
+		}
+		if ( is_wp_error( $result ) || false === $result ) {
+			$msg = is_wp_error( $result ) ? $result->get_error_message() : implode( ' | ', $skin->get_error_messages() );
+			return new WP_Error( 'gwp_update', 'Échec de la mise à jour : ' . ( $msg ? $msg : 'erreur inconnue' ), array( 'status' => 500 ) );
+		}
+		return array( 'updated' => $slug, 'noop' => false );
+	}
+
+	/* ── Activation, désactivation, suppression ─────────────────────── */
+
+	public static function set_state( array $a, $action ) {
+		self::load_admin_api();
+		$type = isset( $a['type'] ) && 'theme' === $a['type'] ? 'theme' : 'plugin';
+		$slug = isset( $a['slug'] ) ? sanitize_text_field( $a['slug'] ) : '';
+
+		if ( GWP_AGENT_SLUG === $slug && 'activate' !== $action ) {
+			return new WP_Error( 'gwp_self', 'L\'agent ne se désactive pas lui-même par cette voie.', array( 'status' => 400 ) );
+		}
+
+		if ( 'theme' === $type ) {
+			$theme = wp_get_theme( $slug );
+			if ( ! $theme->exists() ) {
+				return new WP_Error( 'gwp_missing', 'Thème introuvable : ' . $slug, array( 'status' => 404 ) );
+			}
+			if ( 'activate' === $action ) {
+				switch_theme( $slug );
+				return array( 'active' => $slug );
+			}
+			if ( 'delete' === $action ) {
+				if ( get_stylesheet() === $slug || get_template() === $slug ) {
+					return new WP_Error( 'gwp_active_theme', 'Impossible de supprimer le thème actif.', array( 'status' => 409 ) );
+				}
+				$fs = self::filesystem();
+				if ( is_wp_error( $fs ) ) {
+					return $fs;
+				}
+				$del = delete_theme( $slug );
+				return is_wp_error( $del ) ? $del : array( 'deleted' => $slug );
+			}
+			return new WP_Error( 'gwp_action', 'Action non prise en charge pour un thème.', array( 'status' => 400 ) );
+		}
+
+		$files = self::plugin_files_in( $slug );
+		if ( ! $files ) {
+			return new WP_Error( 'gwp_missing', 'Extension introuvable : ' . $slug, array( 'status' => 404 ) );
+		}
+		switch ( $action ) {
+			case 'activate':
+				$r = activate_plugins( $files, '', false, true );
+				return is_wp_error( $r ) ? $r : array( 'active' => $files );
+			case 'deactivate':
+				deactivate_plugins( $files, true );
+				return array( 'inactive' => $files );
+			case 'delete':
+				$fs = self::filesystem();
+				if ( is_wp_error( $fs ) ) {
+					return $fs;
+				}
+				deactivate_plugins( $files, true );
+				$r = delete_plugins( $files );
+				return is_wp_error( $r ) ? $r : array( 'deleted' => $files );
+		}
+		return new WP_Error( 'gwp_action', 'Action inconnue.', array( 'status' => 400 ) );
+	}
+
+	/* ── Outils ─────────────────────────────────────────────────────── */
+
+	private static function filesystem() {
+		if ( 'direct' !== get_filesystem_method() ) {
+			return new WP_Error( 'gwp_fs', 'WordPress n\'a pas d\'accès direct aux fichiers sur cet hébergement (méthode : ' . get_filesystem_method() . ').', array( 'status' => 500 ) );
+		}
+		if ( ! WP_Filesystem() ) {
+			return new WP_Error( 'gwp_fs', 'Initialisation du système de fichiers impossible.', array( 'status' => 500 ) );
+		}
+		return true;
+	}
+
+	private static function plugin_files_in( $folder ) {
+		$out = array();
+		foreach ( array_keys( get_plugins() ) as $file ) {
+			if ( dirname( $file ) === $folder || preg_replace( '/\.php$/', '', $file ) === $folder ) {
+				$out[] = $file;
+			}
+		}
+		return $out;
+	}
+
+	/** Dossier racine unique d'un zip, ou null si indéterminable. */
+	private static function zip_root( $path ) {
+		if ( ! class_exists( 'ZipArchive' ) ) {
+			return null;
+		}
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $path ) ) {
+			return null;
+		}
+		$roots = array();
+		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+			$name = $zip->getNameIndex( $i );
+			if ( 0 === strpos( $name, '__MACOSX/' ) ) {
+				continue;
+			}
+			$parts = explode( '/', $name );
+			if ( count( $parts ) > 1 ) {
+				$roots[ $parts[0] ] = true;
+			}
+		}
+		$zip->close();
+		return 1 === count( $roots ) ? key( $roots ) : null;
+	}
+}

@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lire la version dans l'en-tête du plugin
+        id: v
+        run: |
+          VERSION=$(grep -m1 -iE '^[[:space:]]*\*?[[:space:]]*Version:' graphin-wp-agent.php | sed -E 's/.*Version:[[:space:]]*//I' | tr -d '[:space:]')
+          if [ -z "$VERSION" ]; then echo "Version introuvable"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Vérifier la syntaxe PHP
+        if: steps.v.outputs.exists == 'false'
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Fabriquer le zip
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          git archive --format=zip --prefix=graphin-wp-agent/ -o graphin-wp-agent.zip HEAD
+          sha256sum graphin-wp-agent.zip | cut -d' ' -f1 > graphin-wp-agent.zip.sha256
+
+      - name: Publier la release
+        if: steps.v.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          NOTES=$(awk -v v="$V" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG.md)
+          gh release create "v$V" graphin-wp-agent.zip graphin-wp-agent.zip.sha256 --title "Graph'in WP Agent $V" --notes "${NOTES:-Version $V}"
