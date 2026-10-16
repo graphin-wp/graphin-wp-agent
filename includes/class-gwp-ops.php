@@ -94,8 +94,16 @@ class GWP_Ops {
 			'updraft'      => $installed,
 			'last_time'    => is_array( $last ) && ! empty( $last['backup_time'] ) ? (int) $last['backup_time'] : null,
 			'last_success' => is_array( $last ) && isset( $last['success'] ) ? (bool) $last['success'] : null,
-			'last_errors'  => is_array( $last ) && ! empty( $last['errors'] ) ? array_slice( array_map( 'wp_strip_all_tags', (array) $last['errors'] ), 0, 5 ) : array(),
+			'last_errors'  => is_array( $last ) && ! empty( $last['errors'] ) ? array_slice( array_values( array_filter( array_map( array( __CLASS__, 'error_text' ), (array) $last['errors'] ) ) ), 0, 5 ) : array(),
 		);
+	}
+
+	/** UpdraftPlus range ses erreurs sous forme de texte ou de tableau (message, code). */
+	public static function error_text( $e ) {
+		if ( is_array( $e ) ) {
+			$e = isset( $e['message'] ) ? $e['message'] : ( isset( $e['code'] ) ? $e['code'] : '' );
+		}
+		return is_scalar( $e ) ? trim( wp_strip_all_tags( (string) $e ) ) : '';
 	}
 
 	/**
@@ -198,6 +206,14 @@ class GWP_Ops {
 				$out['replaced'] = is_wp_error( $del ) ? array( 'error' => $del->get_error_message() ) : $old_files;
 			}
 			$activate = ! empty( $a['activate'] ) || $was_active;
+			// L'ancienne version est encore chargée dans cette requête : activer la nouvelle
+			// ici provoquerait une double déclaration (erreur 500). On active au prochain
+			// chargement de WordPress (appel /activate de la console, ou repli sur init).
+			if ( $activate && $new_file && $old_files && ! is_plugin_active( $new_file ) ) {
+				update_option( 'gwp_pending_activate', $new_file, false );
+				$out['activation_pending'] = true;
+				$activate                  = false;
+			}
 			if ( $activate && $new_file && ! is_plugin_active( $new_file ) ) {
 				$act = activate_plugin( $new_file, '', false, true );
 				if ( is_wp_error( $act ) ) {
@@ -253,6 +269,20 @@ class GWP_Ops {
 			return new WP_Error( 'gwp_update', 'Échec de la mise à jour : ' . ( $msg ? $msg : 'erreur inconnue' ), array( 'status' => 500 ) );
 		}
 		return array( 'updated' => $slug, 'noop' => false );
+	}
+
+	/* ── Activation différée après remplacement d'un ancien dossier ─── */
+
+	public static function maybe_activate_pending() {
+		$file = get_option( 'gwp_pending_activate' );
+		if ( ! $file ) {
+			return;
+		}
+		delete_option( 'gwp_pending_activate' );
+		self::load_admin_api();
+		if ( file_exists( WP_PLUGIN_DIR . '/' . $file ) && ! is_plugin_active( $file ) ) {
+			activate_plugin( $file, '', false, true );
+		}
 	}
 
 	/* ── Activation, désactivation, suppression ─────────────────────── */

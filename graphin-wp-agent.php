@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Graph'in WP Agent
  * Description:       Relie ce site à la console de maintenance Graph'in : inventaire, sauvegardes UpdraftPlus avant mise à jour, installation et mise à jour des thèmes et extensions. Toutes les requêtes sont signées, tous les paquets sont vérifiés.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Author:            Graph'in
  * Author URI:        https://www.graph-in.fr/
  * Requires at least: 5.8
@@ -18,7 +18,7 @@ if ( defined( 'GWP_AGENT_VERSION' ) ) {
 	return;
 }
 
-define( 'GWP_AGENT_VERSION', '0.1.0' );
+define( 'GWP_AGENT_VERSION', '0.1.1' );
 define( 'GWP_AGENT_FILE', __FILE__ );
 define( 'GWP_AGENT_DIR', __DIR__ );
 define( 'GWP_AGENT_SLUG', 'graphin-wp-agent' );
@@ -38,5 +38,6 @@ if ( is_admin() ) {
 
 add_action( 'rest_api_init', array( 'GWP_API', 'register_routes' ) );
 add_action( 'init', array( 'GWP_Loader', 'maybe_heal' ) );
+add_action( 'init', array( 'GWP_Ops', 'maybe_activate_pending' ), 1 );
 
 register_activation_hook( __FILE__, array( 'GWP_Loader', 'install' ) );
