@@ -1,5 +1,9 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.2.0 (2026-10-22)
+
+Santé du site. L'agent retire de « Outils > Santé du site » les tests publicitaires des extensions gratuites qui poussent leur version payante (Converter for Media : format AVIF ; Cookie Compliance : service Hu-manity). La liste se complète par le filtre `gwp_health_hidden_tests` ou l'option `hidden_tests`. La suggestion de cache objet persistant est retirée quand le serveur n'offre ni Redis, ni Memcached, ni APCu. Le bilan (bons, recommandés, critiques, OPcache) remonte à la console dans l'inventaire (`health`).
+
 ## 0.1.1 (2026-10-16)
 
 Remplacement d'un ancien dossier d'extension : la nouvelle version est activée dans une requête séparée, ce qui évite l'erreur 500 (double déclaration). Les messages d'erreur UpdraftPlus remontent enfin en clair dans la console.

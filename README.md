@@ -5,7 +5,19 @@ console de maintenance Graph'in, qui s'en sert pour :
 
 - relever l'inventaire (versions de WordPress, PHP, extensions, thèmes, dernière sauvegarde) ;
 - lancer une sauvegarde UpdraftPlus juste avant une mise à jour ;
-- installer, mettre à jour, activer, désactiver ou supprimer thèmes et extensions.
+- installer, mettre à jour, activer, désactiver ou supprimer thèmes et extensions ;
+- remonter le bilan de « Santé du site » (bons, recommandés, critiques, OPcache).
+
+## Santé du site
+
+L'agent retire de « Outils > Santé du site » les tests publicitaires ajoutés par des extensions
+gratuites pour vendre leur version payante. Liste actuelle : `webpc_avif_format` (Converter for
+Media, format AVIF réservé au Pro) et `cookie_compliance_status` (Cookie Compliance, service
+Hu-manity). Pour en ajouter : filtre `gwp_health_hidden_tests` ou clé `hidden_tests` dans la
+configuration de l'agent. Les tests de sécurité et de version ne sont jamais masqués.
+
+La suggestion de cache objet persistant est aussi retirée quand le serveur n'offre ni Redis, ni
+Memcached, ni APCu, puisqu'elle ne peut pas être suivie (hébergement mutualisé).
 
 ## Sécurité
 

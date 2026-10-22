@@ -81,6 +81,7 @@ class GWP_Ops {
 			'mu_plugins'     => $mu,
 			'themes'         => $themes,
 			'backup'         => self::backup_info(),
+			'health'         => GWP_Health::summary(),
 			'server_time'    => time(),
 		);
 	}
