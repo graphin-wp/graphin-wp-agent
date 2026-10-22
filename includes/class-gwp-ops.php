@@ -224,7 +224,8 @@ class GWP_Ops {
 			$out['active'] = $new_file ? is_plugin_active( $new_file ) : false;
 		} else {
 			wp_clean_themes_cache();
-			if ( ! empty( $a['activate'] ) ) {
+			// Un thème enfant actif reste en place : on ne le remplace pas par son parent.
+			if ( ! empty( $a['activate'] ) && ! ( get_template() === $slug && get_stylesheet() !== $slug ) ) {
 				switch_theme( $slug );
 			}
 			$out['active'] = get_stylesheet() === $slug || get_template() === $slug;
