@@ -1,5 +1,9 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.2.1 (2026-10-28)
+
+Thème enfant : l'agent note le thème actif avant d'installer ou de mettre à jour un thème parent (Enfold), puis remet le thème enfant en place s'il n'est plus actif après le remplacement. Avant, le test se faisait après le remplacement : si WordPress avait déjà basculé seul pendant que le dossier du parent était remplacé, le parent était activé et le site perdait son thème enfant. Le test de décision est isolé et couvert par `tests/theme-activation-test.php`.
+
 ## 0.2.0 (2026-10-22)
 
 Santé du site. L'agent retire de « Outils > Santé du site » les tests publicitaires des extensions gratuites qui poussent leur version payante (Converter for Media : format AVIF ; Cookie Compliance : service Hu-manity). La liste se complète par le filtre `gwp_health_hidden_tests` ou l'option `hidden_tests`. La suggestion de cache objet persistant est retirée quand le serveur n'offre ni Redis, ni Memcached, ni APCu. Le bilan (bons, recommandés, critiques, OPcache) remonte à la console dans l'inventaire (`health`).

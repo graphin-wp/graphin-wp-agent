@@ -182,6 +182,10 @@ class GWP_Ops {
 			}
 		}
 
+		// Thème actif avant le remplacement : sert à remettre un thème enfant en place ensuite.
+		$prev_template   = 'theme' === $type ? get_template() : '';
+		$prev_stylesheet = 'theme' === $type ? get_stylesheet() : '';
+
 		$skin     = new WP_Ajax_Upgrader_Skin();
 		$upgrader = 'plugin' === $type ? new Plugin_Upgrader( $skin ) : new Theme_Upgrader( $skin );
 		$result   = $upgrader->install( $tmp, array( 'overwrite_package' => true, 'clear_update_cache' => true ) );
@@ -225,13 +229,42 @@ class GWP_Ops {
 			$out['active'] = $new_file ? is_plugin_active( $new_file ) : false;
 		} else {
 			wp_clean_themes_cache();
-			// Un thème enfant actif reste en place : on ne le remplace pas par son parent.
-			if ( ! empty( $a['activate'] ) && ! ( get_template() === $slug && get_stylesheet() !== $slug ) ) {
-				switch_theme( $slug );
+			$target = self::theme_to_activate(
+				$slug,
+				$prev_template,
+				$prev_stylesheet,
+				get_stylesheet(),
+				! empty( $a['activate'] ),
+				'' !== $prev_stylesheet && wp_get_theme( $prev_stylesheet )->exists()
+			);
+			if ( null !== $target ) {
+				switch_theme( $target );
 			}
 			$out['active'] = get_stylesheet() === $slug || get_template() === $slug;
 		}
 		return $out;
+	}
+
+	/**
+	 * Thème à activer après l'installation d'un thème $slug, ou null pour ne rien changer.
+	 *
+	 * Si un thème enfant de $slug était actif avant, il reste le thème actif : on le
+	 * remet en place si WordPress a basculé pendant le remplacement du parent. Sinon,
+	 * $slug n'est activé que si la console l'a demandé.
+	 *
+	 * @param string $slug            Thème installé.
+	 * @param string $prev_template   get_template() avant l'installation.
+	 * @param string $prev_stylesheet get_stylesheet() avant l'installation.
+	 * @param string $current         get_stylesheet() après l'installation.
+	 * @param bool   $activate        La console demande l'activation.
+	 * @param bool   $prev_exists     Le thème actif d'avant existe encore sur le disque.
+	 * @return string|null
+	 */
+	public static function theme_to_activate( $slug, $prev_template, $prev_stylesheet, $current, $activate, $prev_exists ) {
+		if ( '' !== $prev_stylesheet && $prev_template === $slug && $prev_stylesheet !== $slug ) {
+			return ( $current !== $prev_stylesheet && $prev_exists ) ? $prev_stylesheet : null;
+		}
+		return ( $activate && $current !== $slug ) ? $slug : null;
 	}
 
 	/* ── Mise à jour depuis wordpress.org ───────────────────────────── */
