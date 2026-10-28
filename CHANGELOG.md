@@ -1,5 +1,9 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.2.2 (2026-10-28)
+
+Thème enfant par défaut. Après l'installation ou la mise à jour d'un thème parent (Enfold), si un thème enfant existe, c'est lui qui devient le thème actif, même s'il ne l'était pas avant (cas de Conseiller Investissement et de Burgers, passés sur le parent le 22/10). Sans enfant, le comportement ne change pas.
+
 ## 0.2.1 (2026-10-28)
 
 Thème enfant : l'agent note le thème actif avant d'installer ou de mettre à jour un thème parent (Enfold), puis remet le thème enfant en place s'il n'est plus actif après le remplacement. Avant, le test se faisait après le remplacement : si WordPress avait déjà basculé seul pendant que le dossier du parent était remplacé, le parent était activé et le site perdait son thème enfant. Le test de décision est isolé et couvert par `tests/theme-activation-test.php`.

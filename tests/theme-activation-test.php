@@ -21,6 +21,16 @@ $cas = array(
 	'installation neuve activée'             => array( 'enfold', 'twentytwentyfive', 'twentytwentyfive', 'twentytwentyfive', true, true, 'enfold' ),
 	// Installation neuve sans demande.
 	'installation neuve non activée'         => array( 'enfold', 'twentytwentyfive', 'twentytwentyfive', 'twentytwentyfive', false, true, null ),
+	// Parent actif (cas Conseiller, Burgers), un enfant existe : l'enfant devient actif.
+	'enfant existant activé'                 => array( 'enfold', 'enfold', 'enfold', 'enfold', true, true, 'enfold-child', array( 'enfold-child' ) ),
+	// Même chose sans demande d'activation de la console.
+	'enfant existant activé sans demande'    => array( 'enfold', 'enfold', 'enfold', 'enfold', false, true, 'enfold-child', array( 'enfold-child' ) ),
+	// Plusieurs enfants : le premier de la liste (enfold-child) est choisi.
+	'plusieurs enfants'                      => array( 'enfold', 'enfold', 'enfold', 'enfold', true, true, 'enfold-child', array( 'enfold-child', 'enfold-autre' ) ),
+	// L'enfant est déjà actif et la liste le contient : rien à faire.
+	'enfant déjà actif dans la liste'        => array( 'enfold', 'enfold', 'enfold-child', 'enfold-child', true, true, null, array( 'enfold-child' ) ),
+	// Un autre thème est actif (enfant d'Avada) : l'enfant d'Enfold n'est PAS activé.
+	'autre thème actif, enfant ignoré'       => array( 'enfold', 'avada', 'avada-child', 'avada-child', false, true, null, array( 'enfold-child' ) ),
 	// Autre thème : un enfant d'un AUTRE parent n'est pas touché.
 	'autre parent'                           => array( 'enfold', 'avada', 'avada-child', 'avada-child', false, true, null ),
 );
@@ -28,7 +38,8 @@ $cas = array(
 $echecs = 0;
 foreach ( $cas as $nom => $c ) {
 	list( $slug, $pt, $ps, $cur, $act, $ex, $attendu ) = $c;
-	$obtenu = GWP_Ops::theme_to_activate( $slug, $pt, $ps, $cur, $act, $ex );
+	$enfants = isset( $c[7] ) ? $c[7] : array();
+	$obtenu  = GWP_Ops::theme_to_activate( $slug, $pt, $ps, $cur, $act, $ex, $enfants );
 	$ok     = $obtenu === $attendu;
 	printf( "%s  %s\n", $ok ? 'OK    ' : 'ECHEC ', $nom );
 	if ( ! $ok ) {

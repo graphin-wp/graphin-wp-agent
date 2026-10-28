@@ -235,7 +235,8 @@ class GWP_Ops {
 				$prev_stylesheet,
 				get_stylesheet(),
 				! empty( $a['activate'] ),
-				'' !== $prev_stylesheet && wp_get_theme( $prev_stylesheet )->exists()
+				'' !== $prev_stylesheet && wp_get_theme( $prev_stylesheet )->exists(),
+				self::child_themes_of( $slug )
 			);
 			if ( null !== $target ) {
 				switch_theme( $target );
@@ -246,23 +247,52 @@ class GWP_Ops {
 	}
 
 	/**
+	 * Thèmes enfants installés de $slug, le « $slug-child » en premier s'il existe.
+	 *
+	 * @param string $slug Thème parent.
+	 * @return string[] Identifiants (dossiers) des thèmes enfants.
+	 */
+	public static function child_themes_of( $slug ) {
+		$children = array();
+		foreach ( wp_get_themes() as $stylesheet => $theme ) {
+			if ( $stylesheet !== $slug && $theme->get_template() === $slug ) {
+				$children[] = $stylesheet;
+			}
+		}
+		sort( $children );
+		$preferred = $slug . '-child';
+		if ( in_array( $preferred, $children, true ) ) {
+			$children = array_merge( array( $preferred ), array_diff( $children, array( $preferred ) ) );
+		}
+		return $children;
+	}
+
+	/**
 	 * Thème à activer après l'installation d'un thème $slug, ou null pour ne rien changer.
 	 *
-	 * Si un thème enfant de $slug était actif avant, il reste le thème actif : on le
-	 * remet en place si WordPress a basculé pendant le remplacement du parent. Sinon,
-	 * $slug n'est activé que si la console l'a demandé.
+	 * Règle : quand un thème enfant de $slug existe, c'est lui le thème actif, pour ne
+	 * rien perdre (logo, page d'accueil, réglages). Si un enfant était actif avant, on le
+	 * remet en place. Si le parent était actif et qu'un enfant existe, on active l'enfant.
+	 * Sans enfant, $slug n'est activé que si la console l'a demandé.
 	 *
-	 * @param string $slug            Thème installé.
-	 * @param string $prev_template   get_template() avant l'installation.
-	 * @param string $prev_stylesheet get_stylesheet() avant l'installation.
-	 * @param string $current         get_stylesheet() après l'installation.
-	 * @param bool   $activate        La console demande l'activation.
-	 * @param bool   $prev_exists     Le thème actif d'avant existe encore sur le disque.
+	 * @param string   $slug            Thème installé.
+	 * @param string   $prev_template   get_template() avant l'installation.
+	 * @param string   $prev_stylesheet get_stylesheet() avant l'installation.
+	 * @param string   $current         get_stylesheet() après l'installation.
+	 * @param bool     $activate        La console demande l'activation.
+	 * @param bool     $prev_exists     Le thème actif d'avant existe encore sur le disque.
+	 * @param string[] $children        Thèmes enfants installés de $slug (child_themes_of).
 	 * @return string|null
 	 */
-	public static function theme_to_activate( $slug, $prev_template, $prev_stylesheet, $current, $activate, $prev_exists ) {
+	public static function theme_to_activate( $slug, $prev_template, $prev_stylesheet, $current, $activate, $prev_exists, array $children = array() ) {
+		// Un enfant était actif : on le garde, ou on le remet si WordPress a basculé.
 		if ( '' !== $prev_stylesheet && $prev_template === $slug && $prev_stylesheet !== $slug ) {
 			return ( $current !== $prev_stylesheet && $prev_exists ) ? $prev_stylesheet : null;
+		}
+		// Le parent était actif et un enfant existe : l'enfant devient le thème actif.
+		// Un site qui tourne sur un autre thème (enfant d'un autre parent) n'est pas touché.
+		if ( $children && $prev_template === $slug ) {
+			return in_array( $current, $children, true ) ? null : $children[0];
 		}
 		return ( $activate && $current !== $slug ) ? $slug : null;
 	}
