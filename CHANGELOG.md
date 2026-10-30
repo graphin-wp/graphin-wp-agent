@@ -1,5 +1,9 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.2.3 (2026-10-30)
+
+Santé du site : quand le bilan compte des problèmes critiques, l'inventaire (`health.critical`) nomme maintenant ceux qui viennent des tests locaux de WordPress, pour savoir d'un coup d'œil s'il faut intervenir. Les tests asynchrones (appels HTTP du site vers lui-même) ne sont pas relancés : l'écart avec le compteur reste possible.
+
 ## 0.2.2 (2026-10-28)
 
 Thème enfant par défaut. Après l'installation ou la mise à jour d'un thème parent (Enfold), si un thème enfant existe, c'est lui qui devient le thème actif, même s'il ne l'était pas avant (cas de Conseiller Investissement et de Burgers, passés sur le parent le 22/10). Sans enfant, le comportement ne change pas.

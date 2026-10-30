@@ -50,18 +50,58 @@ class GWP_Health {
 		return false;
 	}
 
-	/** Bilan pour la console : dernier résultat calculé par WordPress et tests masqués. */
+	/** Bilan pour la console : dernier résultat calculé par WordPress, tests critiques nommés et tests masqués. */
 	public static function summary() {
 		$raw    = get_transient( 'health-check-site-status-result' );
 		$result = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		$counts = is_array( $result ) ? array(
+			'good'        => (int) ( $result['good'] ?? 0 ),
+			'recommended' => (int) ( $result['recommended'] ?? 0 ),
+			'critical'    => (int) ( $result['critical'] ?? 0 ),
+		) : null;
 		return array(
-			'counts'       => is_array( $result ) ? array(
-				'good'        => (int) ( $result['good'] ?? 0 ),
-				'recommended' => (int) ( $result['recommended'] ?? 0 ),
-				'critical'    => (int) ( $result['critical'] ?? 0 ),
-			) : null,
+			'counts'       => $counts,
+			'critical'     => $counts && $counts['critical'] > 0 ? self::critical_tests() : array(),
 			'hidden_tests' => self::hidden_tests(),
 			'opcache'      => function_exists( 'opcache_get_status' ) && is_array( @opcache_get_status( false ) ),
 		);
+	}
+
+	/**
+	 * Libellés des tests « direct » de Santé du site qui sortent en critique.
+	 * WordPress ne garde que les compteurs : on relance les tests locaux pour retrouver leur nom.
+	 * Les tests asynchrones (appels HTTP vers le site lui-même) ne sont pas relancés.
+	 */
+	public static function critical_tests() {
+		if ( ! class_exists( 'WP_Site_Health' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-site-health.php';
+		}
+		if ( ! class_exists( 'WP_Site_Health' ) || ! method_exists( 'WP_Site_Health', 'get_instance' ) ) {
+			return array();
+		}
+		$health = WP_Site_Health::get_instance();
+		$tests  = WP_Site_Health::get_tests();
+		$out    = array();
+		foreach ( (array) ( $tests['direct'] ?? array() ) as $key => $test ) {
+			$callback = $test['test'] ?? null;
+			if ( is_string( $callback ) && method_exists( $health, 'get_test_' . $callback ) ) {
+				$callback = array( $health, 'get_test_' . $callback );
+			}
+			if ( ! is_callable( $callback ) ) {
+				continue;
+			}
+			try {
+				$res = apply_filters( 'site_status_test_result', call_user_func( $callback ) );
+			} catch ( \Throwable $e ) {
+				continue;
+			}
+			if ( is_array( $res ) && 'critical' === ( $res['status'] ?? '' ) ) {
+				$out[] = array(
+					'key'   => sanitize_key( (string) $key ),
+					'label' => wp_strip_all_tags( (string) ( $res['label'] ?? $key ) ),
+				);
+			}
+		}
+		return $out;
 	}
 }
