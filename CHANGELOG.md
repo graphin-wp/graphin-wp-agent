@@ -1,5 +1,9 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.2.5 (2026-11-02)
+
+Santé du site : correction du masquage des tests de connexion à WordPress.com de la 0.2.4, qui visait de mauvaises clés. Jetpack enregistre ses tests sous « test__… » (et « jetpack_connection_test_suite » pour le test asynchrone), le préfixe « jetpack_ » n'existe que dans le résultat affiché. « Wpcom Connection Test » ne remonte plus de problème critique sur les sites WooCommerce sans Jetpack.
+
 ## 0.2.4 (2026-11-02)
 
 Santé du site : les tests de connexion à WordPress.com du paquet Jetpack Connection (« Wpcom Connection Test » et ses onze voisins) ne sont plus affichés. Ils remontaient un problème critique sur les sites WooCommerce sans Jetpack, comme Oursopolis après le retrait de Jetpack Boost, alors qu'il n'y a rien à reconnecter.
