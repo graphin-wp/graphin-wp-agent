@@ -16,6 +16,26 @@ class GWP_Health {
 		'cookie_compliance_status' => 'Cookie Compliance (service payant Hu-manity)',
 	);
 
+	/**
+	 * Tests de connexion à WordPress.com, ajoutés par le paquet Jetpack Connection que
+	 * WooCommerce, WooPayments ou Jetpack embarquent. Sur un site sans Jetpack, ils signalent
+	 * un « problème critique » qu'il n'y a pas à résoudre : on ne reconnecte rien.
+	 */
+	const CONNECTION_TESTS = array(
+		'jetpack_test__blog_token_if_exists',
+		'jetpack_test__check_if_connected',
+		'jetpack_test__master_user_exists_on_site',
+		'jetpack_test__master_user_can_manage_options',
+		'jetpack_test__outbound_http',
+		'jetpack_test__outbound_https',
+		'jetpack_test__identity_crisis',
+		'jetpack_test__connection_token_health',
+		'jetpack_test__wpcom_connection_test',
+		'jetpack_test__server_port_value',
+		'jetpack_test__xml_parser_available',
+		'jetpack-connection-health',
+	);
+
 	public static function init() {
 		add_filter( 'site_status_tests', array( __CLASS__, 'filter_tests' ), 999 );
 		add_filter( 'site_status_should_suggest_persistent_object_cache', array( __CLASS__, 'object_cache_suggestion' ), 999 );
@@ -25,7 +45,7 @@ class GWP_Health {
 	public static function hidden_tests() {
 		$c     = GWP_Config::get();
 		$extra = isset( $c['hidden_tests'] ) && is_array( $c['hidden_tests'] ) ? $c['hidden_tests'] : array();
-		$keys  = array_merge( array_keys( self::UPSELL_TESTS ), array_map( 'sanitize_key', $extra ) );
+		$keys  = array_merge( array_keys( self::UPSELL_TESTS ), self::CONNECTION_TESTS, array_map( 'sanitize_key', $extra ) );
 		return array_values( array_unique( (array) apply_filters( 'gwp_health_hidden_tests', $keys ) ) );
 	}
 
