@@ -14,7 +14,7 @@ L'agent retire de « Outils > Santé du site » les tests publicitaires ajoutés
 gratuites pour vendre leur version payante. Liste actuelle : `webpc_avif_format` (Converter for
 Media, format AVIF réservé au Pro) et `cookie_compliance_status` (Cookie Compliance, service
 Hu-manity). Les tests de connexion à WordPress.com du paquet Jetpack Connection
-(`jetpack_test__*` et `jetpack-connection-health`, embarqués par WooCommerce, WooPayments ou
+(clés `test__*` et `jetpack_connection_test_suite`, embarqués par WooCommerce, WooPayments ou
 Jetpack) sont retirés aussi : sans Jetpack, ils crient « non connecté » sans qu'il y ait quoi
 que ce soit à réparer. Pour en ajouter : filtre `gwp_health_hidden_tests` ou clé `hidden_tests` dans la
 configuration de l'agent. Les tests de sécurité et de version ne sont jamais masqués.

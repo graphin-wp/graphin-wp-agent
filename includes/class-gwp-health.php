@@ -20,20 +20,23 @@ class GWP_Health {
 	 * Tests de connexion à WordPress.com, ajoutés par le paquet Jetpack Connection que
 	 * WooCommerce, WooPayments ou Jetpack embarquent. Sur un site sans Jetpack, ils signalent
 	 * un « problème critique » qu'il n'y a pas à résoudre : on ne reconnecte rien.
+	 * Clés d'enregistrement du paquet (class-site-health.php de Jetpack) : « test__… » pour les
+	 * tests directs, « jetpack_connection_test_suite » pour le test asynchrone. Le préfixe
+	 * « jetpack_ » n'existe que dans le résultat affiché, pas dans la clé à retirer.
 	 */
 	const CONNECTION_TESTS = array(
-		'jetpack_test__blog_token_if_exists',
-		'jetpack_test__check_if_connected',
-		'jetpack_test__master_user_exists_on_site',
-		'jetpack_test__master_user_can_manage_options',
-		'jetpack_test__outbound_http',
-		'jetpack_test__outbound_https',
-		'jetpack_test__identity_crisis',
-		'jetpack_test__connection_token_health',
-		'jetpack_test__wpcom_connection_test',
-		'jetpack_test__server_port_value',
-		'jetpack_test__xml_parser_available',
-		'jetpack-connection-health',
+		'test__blog_token_if_exists',
+		'test__check_if_connected',
+		'test__master_user_exists_on_site',
+		'test__master_user_can_manage_options',
+		'test__outbound_http',
+		'test__outbound_https',
+		'test__identity_crisis',
+		'test__connection_token_health',
+		'test__wpcom_connection_test',
+		'test__server_port_value',
+		'test__xml_parser_available',
+		'jetpack_connection_test_suite',
 	);
 
 	public static function init() {
