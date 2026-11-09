@@ -1,5 +1,9 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.3.0 (2026-11-09)
+
+Mises à jour du cœur de WordPress et des traductions, demandées par la console. La route « /update » accepte les types « core » et « translations ». L'inventaire remonte « core_update » (version proposée, ou vide) et « translation_updates » (nombre de traductions en attente), pour que la console sache quoi mettre à jour. La console s'occupe de la sauvegarde avant et du contrôle du site après.
+
 ## 0.2.5 (2026-11-02)
 
 Santé du site : correction du masquage des tests de connexion à WordPress.com de la 0.2.4, qui visait de mauvaises clés. Jetpack enregistre ses tests sous « test__… » (et « jetpack_connection_test_suite » pour le test asynchrone), le préfixe « jetpack_ » n'existe que dans le résultat affiché. « Wpcom Connection Test » ne remonte plus de problème critique sur les sites WooCommerce sans Jetpack.

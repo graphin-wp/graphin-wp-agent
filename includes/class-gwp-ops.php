@@ -66,8 +66,24 @@ class GWP_Ops {
 			);
 		}
 
+		// Mise à jour du cœur proposée (version complète, ex. 6.9.1) et nombre de traductions en attente.
+		$core_update   = null;
+		$core_offers   = get_site_transient( 'update_core' );
+		if ( $core_offers && ! empty( $core_offers->updates[0]->response ) && 'upgrade' === $core_offers->updates[0]->response ) {
+			$core_update = (string) $core_offers->updates[0]->current;
+		}
+		$translation_updates = 0;
+		if ( ! function_exists( 'wp_get_translation_updates' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/update.php';
+		}
+		if ( function_exists( 'wp_get_translation_updates' ) ) {
+			$translation_updates = count( (array) wp_get_translation_updates() );
+		}
+
 		return array(
 			'agent_version'  => GWP_AGENT_VERSION,
+			'core_update'    => $core_update,
+			'translation_updates' => $translation_updates,
 			'mu_loader'      => GWP_Loader::is_installed(),
 			'site_url'       => home_url( '/' ),
 			'admin_email'    => get_option( 'admin_email' ),
@@ -301,13 +317,20 @@ class GWP_Ops {
 
 	public static function update_wporg( array $a ) {
 		self::load_admin_api();
-		$type = isset( $a['type'] ) && 'theme' === $a['type'] ? 'theme' : 'plugin';
+		$raw  = isset( $a['type'] ) ? $a['type'] : '';
+		$type = in_array( $raw, array( 'theme', 'core', 'translations' ), true ) ? $raw : 'plugin';
 		$slug = isset( $a['slug'] ) ? sanitize_text_field( $a['slug'] ) : '';
 		$fs   = self::filesystem();
 		if ( is_wp_error( $fs ) ) {
 			return $fs;
 		}
 		$skin = new WP_Ajax_Upgrader_Skin();
+		if ( 'core' === $type ) {
+			return self::update_core( $skin );
+		}
+		if ( 'translations' === $type ) {
+			return self::update_translations( $skin );
+		}
 		if ( 'plugin' === $type ) {
 			wp_update_plugins();
 			$files = self::plugin_files_in( $slug );
@@ -334,6 +357,49 @@ class GWP_Ops {
 			return new WP_Error( 'gwp_update', 'Échec de la mise à jour : ' . ( $msg ? $msg : 'erreur inconnue' ), array( 'status' => 500 ) );
 		}
 		return array( 'updated' => $slug, 'noop' => false );
+	}
+
+	/** Met à jour le cœur de WordPress vers la version proposée par wordpress.org. */
+	private static function update_core( $skin ) {
+		require_once ABSPATH . 'wp-admin/includes/update.php';
+		wp_version_check( array(), true );
+		$offer = null;
+		foreach ( (array) get_core_updates( array( 'dismissed' => false ) ) as $u ) {
+			if ( isset( $u->response ) && 'upgrade' === $u->response ) {
+				$offer = $u;
+				break;
+			}
+		}
+		if ( ! $offer ) {
+			return array( 'updated' => 'core', 'noop' => true );
+		}
+		$upgrader = new Core_Upgrader( $skin );
+		$result   = $upgrader->upgrade( $offer );
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( 'gwp_update', 'Échec de la mise à jour du cœur : ' . $result->get_error_message(), array( 'status' => 500 ) );
+		}
+		if ( false === $result ) {
+			return new WP_Error( 'gwp_update', 'Échec de la mise à jour du cœur : ' . ( implode( ' | ', $skin->get_error_messages() ) ? implode( ' | ', $skin->get_error_messages() ) : 'erreur inconnue' ), array( 'status' => 500 ) );
+		}
+		return array( 'updated' => 'core', 'noop' => false, 'version' => is_string( $result ) ? $result : $offer->current );
+	}
+
+	/** Met à jour les traductions en attente (cœur, extensions, thèmes). */
+	private static function update_translations( $skin ) {
+		require_once ABSPATH . 'wp-admin/includes/update.php';
+		wp_version_check( array(), true );
+		wp_update_plugins();
+		wp_update_themes();
+		$updates = wp_get_translation_updates();
+		if ( empty( $updates ) ) {
+			return array( 'updated' => 'translations', 'noop' => true );
+		}
+		$upgrader = new Language_Pack_Upgrader( $skin );
+		$result   = $upgrader->bulk_upgrade( $updates );
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( 'gwp_update', 'Échec de la mise à jour des traductions : ' . $result->get_error_message(), array( 'status' => 500 ) );
+		}
+		return array( 'updated' => 'translations', 'noop' => false, 'count' => count( $updates ) );
 	}
 
 	/* ── Activation différée après remplacement d'un ancien dossier ─── */
