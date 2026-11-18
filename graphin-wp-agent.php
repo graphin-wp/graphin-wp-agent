@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Graph'in WP Agent
- * Description:       Relie ce site à la console de maintenance Graph'in : inventaire, santé du site, sauvegardes UpdraftPlus avant mise à jour, installation et mise à jour des thèmes et extensions. Toutes les requêtes sont signées, tous les paquets sont vérifiés.
- * Version:           0.3.0
+ * Description:       Relie ce site à la console de maintenance Graph'in : inventaire, santé du site, sauvegardes UpdraftPlus avant mise à jour, installation et mise à jour des thèmes et extensions, entretien de la base de données. Toutes les requêtes sont signées, tous les paquets sont vérifiés.
+ * Version:           0.4.0
  * Author:            Graph'in
  * Author URI:        https://www.graph-in.fr/
  * Requires at least: 5.8
@@ -18,7 +18,7 @@ if ( defined( 'GWP_AGENT_VERSION' ) ) {
 	return;
 }
 
-define( 'GWP_AGENT_VERSION', '0.3.0' );
+define( 'GWP_AGENT_VERSION', '0.4.0' );
 define( 'GWP_AGENT_FILE', __FILE__ );
 define( 'GWP_AGENT_DIR', __DIR__ );
 define( 'GWP_AGENT_SLUG', 'graphin-wp-agent' );
@@ -28,6 +28,7 @@ define( 'GWP_AGENT_NS', 'graphin-console/v1' );
 require_once GWP_AGENT_DIR . '/includes/class-gwp-config.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-auth.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-ops.php';
+require_once GWP_AGENT_DIR . '/includes/class-gwp-maintenance.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-health.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-api.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-loader.php';

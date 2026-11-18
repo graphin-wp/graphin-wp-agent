@@ -1,5 +1,11 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.4.0 (2026-11-18)
+
+Entretien de la base de données, demandé par la console (nouvelle route « /db-maintenance »). Il retire seulement des données jetables : transients expirés, sessions WooCommerce expirées, tâches terminées ou annulées d'Action Scheduler de plus de 7 jours (échouées : 30 jours) avec leurs journaux, et les révisions d'articles au-delà des 5 plus récentes par contenu (les sauvegardes automatiques ne sont pas touchées). Il optimise ensuite les seules tables qui viennent de se vider (OPTIMIZE TABLE), ce qui rend la place au disque. Ce besoin est venu d'Oursopolis : 10 398 tâches Action Scheduler, surtout des journaux de Meta for WooCommerce, et 51 Mo de sessions.
+
+Par défaut la route ne supprime rien : sans « apply » à vrai, elle compte et rend son rapport. Les durées (7 jours, 30 jours, 5 révisions) et un temps maximum par passage (45 s) se règlent dans la requête ; si le temps est atteint, le rapport indique « partial » et la console relance. Un verrou empêche deux entretiens en même temps sur un site (il tombe tout seul au bout de 15 minutes). Un site sans WooCommerce ni Action Scheduler passe ces étapes sans erreur. Test contre une vraie base : `tests/maintenance-test.php`.
+
 ## 0.3.0 (2026-11-09)
 
 Mises à jour du cœur de WordPress et des traductions, demandées par la console. La route « /update » accepte les types « core » et « translations ». L'inventaire remonte « core_update » (version proposée, ou vide) et « translation_updates » (nombre de traductions en attente), pour que la console sache quoi mettre à jour. La console s'occupe de la sauvegarde avant et du contrôle du site après.

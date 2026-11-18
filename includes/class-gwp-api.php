@@ -55,6 +55,15 @@ class GWP_API {
 			},
 		) );
 
+		register_rest_route( GWP_AGENT_NS, '/db-maintenance', array(
+			'methods'             => 'POST',
+			'permission_callback' => $auth,
+			'callback'            => function ( WP_REST_Request $r ) {
+				self::long_running();
+				return GWP_Maintenance::run( (array) $r->get_json_params() );
+			},
+		) );
+
 		foreach ( array( 'activate', 'deactivate', 'delete' ) as $action ) {
 			register_rest_route( GWP_AGENT_NS, '/' . $action, array(
 				'methods'             => 'POST',
