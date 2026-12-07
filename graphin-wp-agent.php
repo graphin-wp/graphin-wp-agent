@@ -2,13 +2,14 @@
 /**
  * Plugin Name:       Graph'in WP Agent
  * Description:       Relie ce site à la console de maintenance Graph'in : inventaire, santé du site, sauvegardes UpdraftPlus avant mise à jour, installation et mise à jour des thèmes et extensions, entretien de la base de données. Toutes les requêtes sont signées, tous les paquets sont vérifiés.
- * Version:           0.4.0
+ * Version:           0.4.1
  * Author:            Graph'in
  * Author URI:        https://www.graph-in.fr/
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * License:           GPL-2.0-or-later
  * Text Domain:       graphin-wp-agent
+ * Update URI:        https://github.com/graphin-wp/graphin-wp-agent
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -18,7 +19,7 @@ if ( defined( 'GWP_AGENT_VERSION' ) ) {
 	return;
 }
 
-define( 'GWP_AGENT_VERSION', '0.4.0' );
+define( 'GWP_AGENT_VERSION', '0.4.1' );
 define( 'GWP_AGENT_FILE', __FILE__ );
 define( 'GWP_AGENT_DIR', __DIR__ );
 define( 'GWP_AGENT_SLUG', 'graphin-wp-agent' );
@@ -32,6 +33,18 @@ require_once GWP_AGENT_DIR . '/includes/class-gwp-maintenance.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-health.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-api.php';
 require_once GWP_AGENT_DIR . '/includes/class-gwp-loader.php';
+require_once GWP_AGENT_DIR . '/includes/class-graphin-gh-updater.php';
+
+Graphin_GH_Updater_V1::boot( array(
+	'repo'         => 'graphin-wp/graphin-wp-agent',
+	'slug'         => 'graphin-wp-agent',
+	'basename'     => 'graphin-wp-agent/graphin-wp-agent.php',
+	'version'      => GWP_AGENT_VERSION,
+	'name'         => "Graph'in WP Agent",
+	'description'  => "Relie ce site à la console de maintenance Graph'in.",
+	'requires_php' => '7.4',
+	'requires_wp'  => '5.8',
+) );
 
 if ( is_admin() ) {
 	require_once GWP_AGENT_DIR . '/includes/class-gwp-admin.php';

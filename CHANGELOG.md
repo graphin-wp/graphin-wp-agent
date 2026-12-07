@@ -1,5 +1,14 @@
 # Historique des versions de Graph'in WP Agent
 
+## 0.4.1 (2026-12-07)
+
+Mises à jour automatiques depuis les releases GitHub.
+
+- Nouvelle classe `includes/class-graphin-gh-updater.php`, la même que dans Graph'in Code, Object Cache et Mailer : l'extension propose ses nouvelles versions à WordPress, vérifie l'empreinte SHA-256 du zip avant de l'installer, et l'installe seule 24 h après la publication de la release.
+- Arrêt des installations automatiques : `define( 'GRAPHIN_AUTOUPDATE', false );` dans `wp-config.php`, ou le filtre `graphin_updater_auto`. Le bouton manuel reste disponible.
+- Aucun changement des routes de la console.
+- Tests : `php tests/test-updater.php` (sans WordPress).
+
 ## 0.4.0 (2026-11-18)
 
 Entretien de la base de données, demandé par la console (nouvelle route « /db-maintenance »). Il retire seulement des données jetables : transients expirés, sessions WooCommerce expirées, tâches terminées ou annulées d'Action Scheduler de plus de 7 jours (échouées : 30 jours) avec leurs journaux, et les révisions d'articles au-delà des 5 plus récentes par contenu (les sauvegardes automatiques ne sont pas touchées). Il optimise ensuite les seules tables qui viennent de se vider (OPTIMIZE TABLE), ce qui rend la place au disque. Ce besoin est venu d'Oursopolis : 10 398 tâches Action Scheduler, surtout des journaux de Meta for WooCommerce, et 51 Mo de sessions.
